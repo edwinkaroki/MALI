@@ -162,8 +162,21 @@ export default function App() {
       .then(() => {
         if (!ignore) setApiError("");
       })
-      .catch((error) => {
-        if (!ignore) setApiError(`Could not save changes: ${error.message}`);
+      .catch(async (error) => {
+        if (ignore) return;
+        if (error.status === 409) {
+          try {
+            const latest = await fetchDemoData();
+            if (ignore) return;
+            setData(latest);
+            setApiError("");
+            setToast("Data changed in another session. Latest version loaded; please repeat your change.");
+          } catch (refreshError) {
+            if (!ignore) setApiError(`Could not load the latest data: ${refreshError.message}`);
+          }
+          return;
+        }
+        setApiError(`Could not save changes: ${error.message}`);
       });
     return () => {
       ignore = true;

@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { createHash } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -123,12 +124,17 @@ function validateData(value) {
   return errors;
 }
 
-async function readData() {
+function etagFor(data) {
+  return `"${createHash("sha256").update(JSON.stringify(data)).digest("hex")}"`;
+}
+
+async function readData(initializeIfMissing = true) {
   let raw;
   try {
     raw = await readFile(dataPath, "utf8");
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
+    if (!initializeIfMissing) throw new Error("The saved demo data file is missing.");
     const seed = createSeedData();
     await writeData(seed);
     return seed;
@@ -145,11 +151,23 @@ async function readData() {
   return parsed;
 }
 
-function writeData(data) {
+async function persistData(data) {
+  const temporaryPath = `${dataPath}.tmp`;
+  await writeFile(temporaryPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+  await rename(temporaryPath, dataPath);
+}
+
+function writeData(data, expectedTag) {
   const operation = writeQueue.then(async () => {
-    const temporaryPath = `${dataPath}.tmp`;
-    await writeFile(temporaryPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-    await rename(temporaryPath, dataPath);
+    if (expectedTag !== undefined) {
+      const current = await readData(false);
+      if (etagFor(current) !== expectedTag) {
+        const error = new Error("The data changed since it was loaded.");
+        error.status = 409;
+        throw error;
+      }
+    }
+    await persistData(data);
   });
   writeQueue = operation.catch(() => {});
   return operation;
@@ -164,8 +182,8 @@ async function readBody(request) {
   return JSON.parse(body || "{}");
 }
 
-function send(response, status, value) {
-  response.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+function send(response, status, value, headers = {}) {
+  response.writeHead(status, { "content-type": "application/json; charset=utf-8", ...headers });
   response.end(JSON.stringify(value));
 }
 
@@ -176,7 +194,8 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { ok: true });
     }
     if (request.method === "GET" && path === "/api/data") {
-      return send(response, 200, await readData());
+      const data = await readData();
+      return send(response, 200, data, { etag: etagFor(data) });
     }
     if (request.method === "PUT" && path === "/api/data") {
       const data = await readBody(request);
@@ -184,21 +203,32 @@ const server = createServer(async (request, response) => {
       if (errors.length) {
         return send(response, 422, { error: "The data could not be saved.", details: errors });
       }
-      await writeData(data);
-      return send(response, 200, { ok: true });
+      const expectedTag = request.headers["if-match"];
+      if (!expectedTag) return send(response, 428, { error: "Reload the data before saving." });
+      try {
+        await writeData(data, expectedTag);
+      } catch (error) {
+        if (error.status === 409) {
+          const current = await readData();
+          return send(response, 409, { error: "The data changed in another session. The latest version has been loaded." }, { etag: etagFor(current) });
+        }
+        throw error;
+      }
+      return send(response, 200, { ok: true }, { etag: etagFor(data) });
     }
     if (request.method === "POST" && path === "/api/reset") {
       const data = createSeedData();
       await writeData(data);
-      return send(response, 200, data);
+      return send(response, 200, data, { etag: etagFor(data) });
     }
     return send(response, 404, { error: "Route not found." });
   } catch (error) {
-    const status = error.message === "Request body is too large." ? 413 : error instanceof SyntaxError ? 400 : 500;
+    const status = error.status || (error.message === "Request body is too large." ? 413 : error instanceof SyntaxError ? 400 : 500);
     return send(response, status, { error: status === 413 ? error.message : status === 400 ? "The request body is not valid JSON." : "The request could not be processed." });
   }
 });
 
+await readData();
 server.listen(port, "127.0.0.1", () => {
   console.log(`MALI backend listening on http://127.0.0.1:${port}`);
 });

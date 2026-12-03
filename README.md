@@ -29,7 +29,7 @@ pnpm build
 pnpm preview
 ```
 
-The backend listens on `http://127.0.0.1:3001`; Vite forwards `/api` requests to it. On first start, the backend creates `server/data.json` with the sample data. The file is local and ignored by Git. Use **Reset demo data** in the app to restore the samples.
+The backend listens on `http://127.0.0.1:3001`; Vite forwards `/api` requests to it. On first start, the backend creates `server/data.json` with the sample data. The file is local and ignored by Git. Use **Reset demo data** in the app to restore the samples. Saves include a data version check; if another session saves first, the app reloads the latest saved data and asks you to repeat your change.
 
 ## Prototype limitations
 
