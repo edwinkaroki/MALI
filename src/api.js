@@ -2,7 +2,8 @@ async function request(path, options) {
   const response = await fetch(path, options);
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(body.error || `Request failed (${response.status}).`);
+    const details = Array.isArray(body.details) ? body.details.join(" ") : "";
+    throw new Error([body.error || `Request failed (${response.status}).`, details].filter(Boolean).join(" "));
   }
   return body;
 }
