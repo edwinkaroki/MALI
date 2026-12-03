@@ -3,7 +3,7 @@ services:
     name: mali-agritech
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && npm --prefix backend ci && pnpm build
+    buildCommand: npm ci && npm --prefix backend ci && npm run build
     startCommand: npm --prefix backend run start:prod
     healthCheckPath: /api/health
     envVars:
