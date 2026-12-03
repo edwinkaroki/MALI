@@ -23,6 +23,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Local backend data is created from sample data on first run
+/server/data.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
