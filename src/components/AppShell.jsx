@@ -3,6 +3,7 @@ import { BadgeCheck, Leaf, RotateCcw } from "lucide-react"
 const navigation = {
   farmer: [
     { id: "find", label: "Find inputs" },
+    { id: "report", label: "Report crop issue" },
     { id: "reservations", label: "My reservations" },
     { id: "profile", label: "Profile" },
   ],

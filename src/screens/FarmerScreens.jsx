@@ -1,7 +1,107 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Clock3, MapPin, Package, Phone, Search, ShoppingBasket, Sprout } from "lucide-react"
 import { formatExpiry, formatKES, formatRelativeTime, isStale } from "../data"
+import { fetchCropAlerts } from "../api"
 import { EmptyState, Freshness, Notice, PageHeading, StatusPill } from "../components/shared"
+
+function CropWarnings({ onBrowseCropProtection }) {
+  const [alerts, setAlerts] = useState([])
+  const [ward, setWard] = useState("")
+  const [filterWard, setFilterWard] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let ignore = false
+    setLoading(true)
+    setError("")
+    fetchCropAlerts(filterWard)
+      .then((items) => {
+        if (!ignore) setAlerts(items)
+      })
+      .catch((requestError) => {
+        if (!ignore) setError(requestError.message)
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [filterWard])
+
+  function submitWardFilter(event) {
+    event.preventDefault()
+    setFilterWard(ward.trim())
+  }
+
+  return (
+    <section className="content-card crop-warning-card" aria-labelledby="crop-warning-title">
+      <div className="crop-warning-heading">
+        <div>
+          <p className="eyebrow">Community crop watch</p>
+          <h2 id="crop-warning-title">Recent crop warnings</h2>
+          <p className="muted-copy">Signals from farmer reports submitted in the last 7 days.</p>
+        </div>
+        <span className="crop-warning-mark" aria-hidden="true"><Sprout size={20} /></span>
+      </div>
+      <form className="crop-warning-filter" onSubmit={submitWardFilter}>
+        <label htmlFor="crop-warning-ward">Filter signals by ward</label>
+        <div>
+          <input
+            id="crop-warning-ward"
+            value={ward}
+            onChange={(event) => setWard(event.target.value)}
+            maxLength={100}
+            placeholder="Enter your ward (optional)"
+          />
+          <button className="button button-secondary button-small" type="submit">Show signals</button>
+          {filterWard && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setWard("")
+                setFilterWard("")
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </form>
+      {loading && <p className="muted-copy" role="status">Loading community signals…</p>}
+      {error && <Notice tone="warning">Shamba Alert signals are unavailable right now. {error}</Notice>}
+      {!loading && !error && alerts.length === 0 && (
+        <p className="crop-warning-empty">
+          No warning signals meet the report threshold{filterWard ? " for " + filterWard : ""} right now.
+        </p>
+      )}
+      {!loading && !error && alerts.length > 0 && (
+        <div className="crop-warning-list">
+          {alerts.map((alert) => (
+            <article className="crop-warning-item" key={alert.crop + "-" + alert.ward}>
+              <div className="crop-warning-item-heading">
+                <strong>{alert.crop} reports</strong>
+                <span><MapPin size={13} aria-hidden="true" />{alert.ward}</span>
+              </div>
+              <p>{alert.count} farmer reports in 7 days · latest {new Date(alert.lastReportedAt).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}</p>
+              {alert.possibleCause && (
+                <p className="crop-warning-cause">Possible issue described across these reports: {alert.possibleCause}</p>
+              )}
+              <button className="text-button" type="button" onClick={onBrowseCropProtection}>
+                Browse crop-protection listings <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            </article>
+          ))}
+        </div>
+      )}
+      <Notice tone="warning">
+        These are community signals, not confirmed diagnoses or pesticide recommendations. Confirm the crop problem and suitable product with an agricultural adviser or agrovet.
+      </Notice>
+    </section>
+  )
+}
 
 export function FindInputsScreen({ data, search, setSearch, filters, setFilters, onOpenShop }) {
   const listings = useMemo(() => {
@@ -18,6 +118,12 @@ export function FindInputsScreen({ data, search, setSearch, filters, setFilters,
     }).sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0) || a.price - b.price)
   }, [data, filters, search])
 
+  function browseCropProtection() {
+    setSearch("")
+    setFilters((current) => ({ ...current, category: "Crop protection" }))
+    document.getElementById("nearby-listings")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
   return (
     <>
       <section className="farmer-hero">
@@ -33,6 +139,8 @@ export function FindInputsScreen({ data, search, setSearch, filters, setFilters,
           <span className="stamp-caption">GROW<br />WITH CARE</span>
         </div>
       </section>
+
+      <CropWarnings onBrowseCropProtection={browseCropProtection} />
 
       <section className="search-panel" aria-label="Search farm inputs">
         <label className="search-field" htmlFor="input-search">
@@ -62,7 +170,7 @@ export function FindInputsScreen({ data, search, setSearch, filters, setFilters,
         </div>
       </section>
 
-      <section className="results-section">
+      <section className="results-section" id="nearby-listings">
         <div className="section-heading-row">
           <div><p className="eyebrow">A good place to start</p><h2>Nearby listings <span className="result-count">{listings.length}</span></h2></div>
           <span className="result-helper">Prices in Kenyan shillings</span>

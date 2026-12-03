@@ -9,6 +9,7 @@ import {
   AdminReservationsScreen,
   AdminShopsScreen,
 } from "./screens/AdminScreens";
+import CropReportScreen from "./screens/CropReportScreen";
 import {
   AgrovetOverviewScreen,
   AgrovetReservationsScreen,
@@ -388,6 +389,8 @@ export default function App() {
       screen = (
         <FarmerReservationsScreen data={data} onReport={setIssueTarget} />
       );
+    } else if (activeTab === "report") {
+      screen = <CropReportScreen />;
     } else if (activeTab === "profile") {
       screen = <FarmerProfileScreen />;
     } else {

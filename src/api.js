@@ -55,3 +55,54 @@ export function resetBackendData() {
     return data;
   });
 }
+
+export async function fetchCropAlerts(ward = "") {
+  const query = ward ? `?ward=${encodeURIComponent(ward)}` : "";
+  const response = await fetch(`/crop-reports/alerts${query}`);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = Array.isArray(body.message) ? body.message.join(", ") : body.message;
+    throw new Error(message || "Crop warnings could not be loaded.");
+  }
+  return body;
+}
+
+export async function fetchCropReports(ward = "") {
+  const query = ward ? `?ward=${encodeURIComponent(ward)}` : "";
+  const response = await fetch(`/crop-reports${query}`);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = Array.isArray(body.message) ? body.message.join(", ") : body.message;
+    throw new Error(message || "Crop reports could not be loaded.");
+  }
+  return body;
+}
+
+export async function createCropReport(report) {
+  const response = await fetch("/crop-reports", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(report),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = Array.isArray(body.message) ? body.message.join(", ") : body.message;
+    throw new Error(message || "The crop report could not be submitted.");
+  }
+  return body;
+}
+
+export async function analyzeCropPhoto(photo) {
+  const form = new FormData();
+  form.append("photo", photo);
+  const response = await fetch("/crop-reports/analyze-photo", {
+    method: "POST",
+    body: form,
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = Array.isArray(body.message) ? body.message.join(", ") : body.message;
+    throw new Error(message || "The photo could not be analyzed.");
+  }
+  return body;
+}
