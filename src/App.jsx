@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import AppShell from "./components/AppShell";
 import { Notice } from "./components/shared";
-import { loadDemoData, resetDemoData, saveDemoData } from "./data";
+import { fetchDemoData, resetBackendData, saveDemoDataToBackend } from "./api";
 import {
   AdminOverviewScreen,
   AdminProductsScreen,
@@ -97,8 +97,8 @@ function IssueDialog({ target, onClose, onSubmit }) {
             </p>
           )}
           <p className="tiny-note">
-            This report stays in the demo browser. It is not sent to a real
-            shop.
+            This report is saved with the local demo data. It is not sent to a
+            real shop.
           </p>
           <div className="modal-actions">
             <button
@@ -109,7 +109,7 @@ function IssueDialog({ target, onClose, onSubmit }) {
               Cancel
             </button>
             <button className="button button-primary" type="submit">
-              Save demo report
+              Save report
             </button>
           </div>
         </form>
@@ -119,7 +119,10 @@ function IssueDialog({ target, onClose, onSubmit }) {
 }
 
 export default function App() {
-  const [data, setData] = useState(loadDemoData);
+  const [data, setData] = useState(null);
+  const [apiError, setApiError] = useState("");
+  const [apiAttempt, setApiAttempt] = useState(0);
+  const [saveAttempt, setSaveAttempt] = useState(0);
   const [role, setRole] = useState("farmer");
   const [activeTab, setActiveTab] = useState("find");
   const [search, setSearch] = useState("");
@@ -132,18 +135,75 @@ export default function App() {
   const [confirmation, setConfirmation] = useState(null);
   const [issueTarget, setIssueTarget] = useState(null);
   const [toast, setToast] = useState("");
+  useEffect(() => {
+    let ignore = false;
+    fetchDemoData()
+      .then((loaded) => {
+        if (!ignore) {
+          setData(loaded);
+          setApiError("");
+        }
+      })
+      .catch((error) => {
+        if (!ignore) setApiError(error.message);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [apiAttempt]);
+
   const managedShop =
-    data.shops.find((shop) => shop.id === "shop-kiambu") ?? data.shops[0];
+    data?.shops.find((shop) => shop.id === "shop-kiambu") ?? data?.shops[0];
 
   useEffect(() => {
-    saveDemoData(data);
-  }, [data]);
+    if (!data) return undefined;
+    let ignore = false;
+    saveDemoDataToBackend(data)
+      .then(() => {
+        if (!ignore) setApiError("");
+      })
+      .catch((error) => {
+        if (!ignore) setApiError(`Could not save changes: ${error.message}`);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [data, saveAttempt]);
 
   useEffect(() => {
     if (!toast) return undefined;
     const timeout = window.setTimeout(() => setToast(""), 3200);
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  if (!data) {
+    return (
+      <main className="main-content">
+        <div className="screen-wrap">
+          <Notice tone={apiError ? "warning" : "info"}>
+            {apiError ? (
+              <>
+                Could not connect to the local MALI backend ({apiError}). Start
+                it with <code>pnpm backend</code>, then try again.{" "}
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => {
+                    setApiError("");
+                    setApiAttempt((attempt) => attempt + 1);
+                  }}
+                >
+                  Try again
+                </button>
+              </>
+            ) : (
+              "Connecting to the local MALI backend…"
+            )}
+          </Notice>
+        </div>
+      </main>
+    );
+  }
 
   function switchRole(nextRole) {
     setRole(nextRole);
@@ -209,7 +269,7 @@ export default function App() {
     };
     setData((current) => ({ ...current, issues: [report, ...current.issues] }));
     setIssueTarget(null);
-    setToast("Thanks — your demo report has been saved.");
+    setToast("Thanks — your report has been saved.");
   }
 
   function updateReservation(reservationId, status) {
@@ -245,7 +305,7 @@ export default function App() {
           )
         : [{ ...listing, id: `listing-${Date.now()}` }, ...current.inventory],
     }));
-    setToast("Inventory saved to this browser.");
+    setToast("Inventory saved to the local backend.");
   }
 
   function saveShop(shop) {
@@ -253,17 +313,23 @@ export default function App() {
       ...current,
       shops: current.shops.map((item) => (item.id === shop.id ? shop : item)),
     }));
-    setToast("Shop profile saved to this browser.");
+    setToast("Shop profile saved to the local backend.");
   }
 
-  function resetDemo() {
+  async function resetDemo() {
     if (
       !window.confirm(
         "Reset all demo inventory, reservations and reports to the sample data?",
       )
     )
       return;
-    setData(resetDemoData());
+    try {
+      setData(await resetBackendData());
+      setApiError("");
+    } catch (error) {
+      setApiError(`Could not reset demo data: ${error.message}`);
+      return;
+    }
     setRole("farmer");
     setActiveTab("find");
     setSearch("");
@@ -410,6 +476,24 @@ export default function App() {
         setActiveTab={navigate}
         onReset={resetDemo}
       >
+        {apiError && (
+          <div className="screen-wrap">
+            <Notice tone="warning">
+              {apiError}{" "}
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => {
+                  setApiError("");
+                  if (data) setSaveAttempt((attempt) => attempt + 1);
+                  else setApiAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Try again
+              </button>
+            </Notice>
+          </div>
+        )}
         {managedShop && <div className="screen-wrap">{screen}</div>}
         {!managedShop && (
           <div className="screen-wrap">
