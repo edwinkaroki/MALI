@@ -6,15 +6,15 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://mali-agritech.onrender.com/api/:path*"
+      "destination": "https://mali-kej9.onrender.com/api/:path*"
     },
     {
       "source": "/crop-reports",
-      "destination": "https://mali-agritech.onrender.com/crop-reports"
+      "destination": "https://mali-kej9.onrender.com/crop-reports"
     },
     {
       "source": "/crop-reports/:path*",
-      "destination": "https://mali-agritech.onrender.com/crop-reports/:path*"
+      "destination": "https://mali-kej9.onrender.com/crop-reports/:path*"
     }
   ]
 }
