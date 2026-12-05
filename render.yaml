@@ -3,7 +3,7 @@ services:
     name: mali-agritech
     runtime: node
     plan: free
-    buildCommand: npm --prefix api ci && npm --prefix api run build
+    buildCommand: npm ci && npm --prefix api ci && npm run build
     startCommand: npm --prefix api run start:prod
     healthCheckPath: /api/health
     envVars:

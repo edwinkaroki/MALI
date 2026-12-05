@@ -197,8 +197,8 @@ export default function App() {
           <Notice tone={apiError ? "warning" : "info"}>
             {apiError ? (
               <>
-                Could not connect to the MALI service ({apiError}). Try again
-                in a moment.{" "}
+                Could not connect to the local MALI backend ({apiError}). Start
+                it with <code>pnpm backend</code>, then try again.{" "}
                 <button
                   className="text-button"
                   type="button"
@@ -211,7 +211,7 @@ export default function App() {
                 </button>
               </>
             ) : (
-              "Connecting to the MALI service…"
+              "Connecting to the local MALI backend…"
             )}
           </Notice>
         </div>
