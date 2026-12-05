@@ -2757,10 +2757,36 @@ td small {
   border-radius: 10px;
   background: #f8f9f3;
 }
-.crop-photo-assist > label {
+.crop-photo-assist-heading {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.crop-photo-assist-heading > label {
   color: #617060;
   font-size: 10px;
   font-weight: 700;
+}
+.ai-assist-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: #4f704f;
+  background: #e7efe1;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.crop-photo-assist-copy {
+  margin: 0;
+  color: #7a8677;
+  font-size: 10px;
+  line-height: 1.5;
 }
 .crop-photo-assist input {
   max-width: 100%;

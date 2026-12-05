@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, MapPin } from "lucide-react";
+import { Camera, MapPin, Sparkles } from "lucide-react";
 import { analyzeCropPhoto, createCropReport, fetchCropReports } from "../api";
 import { Notice, PageHeading } from "../components/shared";
 
@@ -102,7 +102,7 @@ export default function CropReportScreen() {
         symptoms: suggestion.symptoms || current.symptoms,
         possibleCause: suggestion.possibleCause || "",
       }));
-      setMessage("Photo notes ready. Review and edit them before sharing.");
+      setMessage("AI suggestions are ready. Review and edit them before sharing.");
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -142,7 +142,7 @@ export default function CropReportScreen() {
       <PageHeading
         eyebrow="Community crop watch"
         title="Report a crop issue"
-        description="Share what you are seeing so farmers can watch for similar signs in their ward."
+        description="Share what you are seeing, or use AI to draft a first look from a plant photo."
       />
       <div className="crop-report-layout">
         <section className="content-card crop-report-form-card">
@@ -155,7 +155,13 @@ export default function CropReportScreen() {
           </div>
           <form className="crop-report-form" onSubmit={submitReport}>
             <div className="crop-photo-assist">
-              <label htmlFor="crop-photo">Plant photo (optional)</label>
+              <div className="crop-photo-assist-heading">
+                <label htmlFor="crop-photo">Plant photo (optional)</label>
+                <span className="ai-assist-badge"><Sparkles size={12} aria-hidden="true" />AI assisted</span>
+              </div>
+              <p className="crop-photo-assist-copy">
+                AI can suggest a crop, visible symptoms, and a possible issue. Review every suggestion before you share.
+              </p>
               <input
                 ref={photoInput}
                 id="crop-photo"
@@ -171,7 +177,7 @@ export default function CropReportScreen() {
                 disabled={!photo || analyzingPhoto}
                 onClick={suggestFromPhoto}
               >
-                {analyzingPhoto ? "Checking photo…" : "Suggest from photo"}
+                {analyzingPhoto ? "Checking photo…" : "Get AI suggestions"}
               </button>
             </div>
             <label>
@@ -237,7 +243,7 @@ export default function CropReportScreen() {
               {submitting ? "Sharing report…" : "Share crop report"}
             </button>
             <p className="crop-report-footnote">
-              Reports and photo suggestions are preliminary. They do not confirm a diagnosis or recommend a pesticide.
+              AI suggestions and community reports are preliminary. They do not confirm a diagnosis or recommend a pesticide.
             </p>
           </form>
         </section>
