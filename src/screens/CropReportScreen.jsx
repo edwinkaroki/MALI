@@ -13,7 +13,7 @@ const emptyForm = {
 
 const allowedPhotoTypes = ["image/jpeg", "image/png", "image/webp"];
 
-export default function CropReportScreen() {
+export default function CropReportScreen({ onToast }) {
   const [form, setForm] = useState(emptyForm);
   const [photo, setPhoto] = useState(null);
   const photoInput = useRef(null);
@@ -103,6 +103,7 @@ export default function CropReportScreen() {
         possibleCause: suggestion.possibleCause || "",
       }));
       setMessage("AI suggestions are ready. Review and edit them before sharing.");
+      onToast("AI first look complete! Your draft is below—review it before sharing.");
     } catch (requestError) {
       setError(requestError.message);
     } finally {

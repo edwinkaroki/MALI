@@ -390,7 +390,7 @@ export default function App() {
         <FarmerReservationsScreen data={data} onReport={setIssueTarget} />
       );
     } else if (activeTab === "report") {
-      screen = <CropReportScreen />;
+      screen = <CropReportScreen onToast={setToast} />;
     } else if (activeTab === "profile") {
       screen = <FarmerProfileScreen />;
     } else {
