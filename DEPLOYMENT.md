@@ -1,17 +1,18 @@
 # Deployment Guide
 
-This document records the deployment setup and resolved build/runtime issues for both the **NestJS API (`api/`)** and the **React/Vite client (repository root `src/`, `index.html`, `vite.config.js`)**.
+This document records the deployment setup and resolved build/runtime issues for the **NestJS API (`api/`) on Render** and the **React/Vite client (repository root `src/`, `index.html`, `vite.config.js`) on Vercel**.
 
-- **Live unified deployment (Render — API + served client):** <https://mali-kej9.onrender.com/>
+- **Frontend (Vercel):** use the production domain configured in the Vercel project.
+- **Backend (Render):** <https://mali-kej9.onrender.com/>
 - **Health check endpoint:** <https://mali-kej9.onrender.com/api/health>
 
 > **Directory note:** The NestJS backend lives in `api/` (renamed from `backend/` to match standard test paths), and the Vite client lives at the repository root (`src/`).
 
 ---
 
-## 1. Backend & Unified Service (`api/` on Render)
+## 1. Backend (`api/` on Render)
 
-The production backend runs as a single Render Web Service defined in [render.yaml](render.yaml). NestJS serves both the REST API (`/api/*`, `/crop-reports/*`) and the built Vite static bundle (`dist/`).
+The production backend runs as a Render Web Service defined in [render.yaml](render.yaml). It serves the REST API (`/api/*`, `/crop-reports/*`) only. Render does not build or serve the frontend.
 
 ### Deployment steps taken
 
@@ -21,10 +22,9 @@ The production backend runs as a single Render Web Service defined in [render.ya
    - `DATABASE_URL` — PostgreSQL 15+ connection string
    - `GEMINI_API_KEY` — Google Gemini API key for `/crop-reports/analyze-photo`
 2. **Configured Render build & start commands in [render.yaml](render.yaml):**
-   - **Build command:** `npm ci && npm --prefix api ci && npm run build`
-     - Installs root client dependencies (`vite`, `react`, `lucide-react`)
+   - **Build command:** `npm --prefix api ci && npm --prefix api run build`
      - Installs `api/` NestJS/Prisma/TypeScript dependencies from `api/package-lock.json`
-     - Compiles `api/` via `nest build` (`api/dist/`) and bundles the client via `vite build` (`dist/`)
+     - Compiles the API via `nest build` (`api/dist/`)
    - **Start command:** `npm --prefix api run start:prod` (`node dist/main.js`)
    - **Health check path:** `/api/health`
 3. **Database bootstrap on startup:**
@@ -35,17 +35,17 @@ The production backend runs as a single Render Web Service defined in [render.ya
 1. **`pnpm` / `corepack` build failures on Render (commit `54804b8`):**
    - **Symptom:** The initial [render.yaml](render.yaml) used `corepack enable && pnpm install --frozen-lockfile && npm --prefix backend ci && pnpm build`, which failed in the Render build environment because `corepack`/`pnpm` setup conflicted with the split root (`pnpm-lock.yaml`) and backend (`package-lock.json`) lockfiles.
    - **Resolution:** Switched [render.yaml](render.yaml) to `npm ci && npm --prefix api ci && npm run build` and `npm --prefix api run start:prod`, using `package-lock.json` in both the root and `api/`.
-2. **Static asset & seed-data path resolution across working directories:**
+2. **Seed-data path resolution across working directories:**
    - **Symptom:** Running `node dist/main.js` inside `api/` vs running from the repository root changes `process.cwd()`.
-   - **Resolution:** [api/src/main.ts](api/src/main.ts) checks both `../dist` and `dist` before calling `app.useStaticAssets(...)`, and [api/src/mali-data/mali-data.service.ts](api/src/mali-data/mali-data.service.ts) checks both `../src/data.js` and `src/data.js` when loading initial seed data.
+   - **Resolution:** [api/src/mali-data/mali-data.service.ts](api/src/mali-data/mali-data.service.ts) checks both `../src/data.js` and `src/data.js` when loading initial seed data.
 3. **Renaming `backend/` to `api/` for test & rubric alignment:**
    - **Resolution:** Renamed `backend/` to `api/` and updated references in [.gitignore](.gitignore), [package.json](package.json), and [render.yaml](render.yaml) so `npm run build` and `render.yaml` continue to resolve cleanly.
 
 ---
 
-## 2. Frontend Client (`src/` on Vercel & Render)
+## 2. Frontend Client (`src/` on Vercel)
 
-The Vite React client is served directly by Render at <https://mali-kej9.onrender.com/> and also configured for Vercel static hosting with API rewrites via [vercel.json](vercel.json).
+The Vite React client is hosted on Vercel. Vercel's API rewrites in [vercel.json](vercel.json) forward API requests to the Render backend, keeping the browser requests on the Vercel origin.
 
 ### Deployment steps taken
 
@@ -58,6 +58,7 @@ The Vite React client is served directly by Render at <https://mali-kej9.onrende
    - `/crop-reports` → `https://mali-kej9.onrender.com/crop-reports`
    - `/crop-reports/:path*` → `https://mali-kej9.onrender.com/crop-reports/:path*`
    - Because the frontend uses relative paths in [src/api.js](src/api.js) (`/api/data`, `/api/reset`, `/crop-reports/*`), these rewrites allow the Vercel-hosted client to communicate with the Render NestJS API as a same-origin proxy without CORS issues.
+   - The initial page is served by Vercel, but app data loads from Render. If the Render service is waking from sleep, the app's data connection can still take time.
 
 ### Issues resolved for `client/`
 
